@@ -81,6 +81,12 @@ export type ChatProps = {
   history: SceneSnapshot[];
   onAcceptDiff: (snapshot: SceneSnapshot) => void;
   onRejectDiff: () => void;
+  /** Optional override for the textarea placeholder. */
+  inputPlaceholder?: string;
+  /** Optional subtitle shown next to the agent name in the chat header. */
+  headerSubtitle?: string;
+  /** When true, the inline Diff stacks before/after vertically (for narrow panels). */
+  compactDiff?: boolean;
 };
 
 export function Chat({
@@ -88,6 +94,9 @@ export function Chat({
   history,
   onAcceptDiff,
   onRejectDiff,
+  inputPlaceholder,
+  headerSubtitle,
+  compactDiff = false,
 }: ChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -195,9 +204,16 @@ export function Chat({
   return (
     <aside className="flex h-full w-full flex-col bg-slate-950 text-slate-100">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900 px-4">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-300">
-          Foreman agent
-        </span>
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Foreman agent
+          </span>
+          {headerSubtitle && (
+            <span className="truncate font-mono text-[10px] uppercase tracking-wider text-brand-cyan">
+              {headerSubtitle}
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
             snap:{currentSnapshot.id} · {history.length}
@@ -230,6 +246,7 @@ export function Chat({
             pendingDiff={pendingDiff}
             onAccept={handleAccept}
             onReject={handleReject}
+            compactDiff={compactDiff}
           />
         ))}
 
@@ -279,7 +296,7 @@ export function Chat({
             onKeyDown={handleKeyDown}
             disabled={pending}
             rows={2}
-            placeholder="Ask Foreman to clean, fit, or dimension…"
+            placeholder={inputPlaceholder ?? "Ask Foreman to clean, fit, or dimension…"}
             className="w-full resize-none rounded-lg border border-slate-800 bg-slate-900 px-3 py-2.5 pr-10 text-sm text-slate-100 placeholder:text-slate-600 focus:border-brand-cyan focus:outline-none focus:ring-1 focus:ring-brand-cyan/40 disabled:opacity-50"
           />
           <button
@@ -306,6 +323,7 @@ function MessageRow({
   pendingDiff,
   onAccept,
   onReject,
+  compactDiff = false,
 }: {
   message: Message;
   consumed: Set<string>;
@@ -313,6 +331,7 @@ function MessageRow({
   pendingDiff: { toolUseId: string; toolName: string; diff: ToolDiffPayload } | null;
   onAccept: () => void;
   onReject: () => void;
+  compactDiff?: boolean;
 }) {
   const blocks = asBlocks(message.content);
   const isUser = message.role === "user";
@@ -381,6 +400,7 @@ function MessageRow({
                     }}
                     onAccept={onAccept}
                     onReject={onReject}
+                    compact={compactDiff}
                   />
                 )}
               </div>
