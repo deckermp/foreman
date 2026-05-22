@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Background -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1f3f5"/>
+      <stop offset="1" stop-color="#d6dadf"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#c4c8cc" stroke-width="0.5"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="720" fill="url(#sky)"/>
+  <rect width="1200" height="720" fill="url(#grid)" opacity="0.6"/>
+
+  <!-- View cube -->
+  <g transform="translate(1080,40)" font-size="10" fill="#1a1a1a">
+    <polygon points="0,30 40,10 80,30 40,50" fill="#fff" stroke="#5a5a5a"/>
+    <polygon points="0,30 40,50 40,80 0,60" fill="#e8eef4" stroke="#5a5a5a"/>
+    <polygon points="80,30 40,50 40,80 80,60" fill="#d4dee9" stroke="#5a5a5a"/>
+    <text x="32" y="34" font-size="9" fill="#1a1a1a">TOP</text>
+    <text x="14" y="72" font-size="9" fill="#1a1a1a">FRONT</text>
+    <text x="50" y="72" font-size="9" fill="#1a1a1a">RIGHT</text>
+  </g>
+
+  <!-- Axonometric building: 15m W × 10m D × 4m walls + 2m ridge -->
+  <!-- Iso projection: x' = (x - z)*cos30, y' = (x + z)*sin30 - y -->
+  <!-- Scale factor ~22 px / m, center near (600, 480) for ground -->
+  <g stroke="#1f2937" stroke-width="1.5" fill="none">
+    <!-- Ground rectangle (15 x 10 footprint) -->
+    <!-- corners: A(-7.5,0,-5) B(7.5,0,-5) C(7.5,0,5) D(-7.5,0,5) -->
+    <!-- A: x=(-7.5- -5)*22*0.866 = -47.6 ; y=(-7.5+-5)*22*0.5 - 0 = -137.5 -->
+    <!-- We'll just hand-position to make a clean axon -->
+    <!-- Footprint -->
+    <polygon points="350,520 770,400 1000,470 580,590" fill="#cfd8e3" stroke="#4b5563"/>
+
+    <!-- Building base (walls bottom edge same as footprint) -->
+    <!-- Wall heights translate up by 4m * 22 = ~88px in screen, but axon y-shift -->
+    <!-- Top of walls: each ground vertex shifted (0, -88) -->
+    <polygon points="350,432 770,312 1000,382 580,502" fill="#e7ecf2" stroke="#374151"/>
+
+    <!-- Left wall (front-left face) -->
+    <polygon points="350,520 580,590 580,502 350,432" fill="#dfe6ee" stroke="#374151"/>
+    <!-- Right wall (front-right face) -->
+    <polygon points="580,590 1000,470 1000,382 580,502" fill="#cfd8e3" stroke="#374151"/>
+    <!-- Back-left wall -->
+    <polygon points="350,520 770,400 770,312 350,432" fill="#eef2f7" stroke="#374151" opacity="0.95"/>
+    <!-- Back-right wall -->
+    <polygon points="770,400 1000,470 1000,382 770,312" fill="#dfe6ee" stroke="#374151" opacity="0.95"/>
+
+    <!-- Roof ridge runs along x axis (long), so two slopes -->
+    <!-- Ridge endpoints: midpoint between (long-edge midpoints) lifted +2m = ~44px -->
+    <!-- Front-left long edge midpoint: between (350,432) and (580,502) -> (465,467) -->
+    <!-- Front-right long edge midpoint: between (580,502) and (1000,382) -> too short, recompute -->
+    <!-- Better: use top rectangle midline (along long axis) and lift -->
+    <!-- top rectangle: 350,432 -> 770,312 (back-left long), 580,502 -> 1000,382 (front-right long)
+         midpoint back-long: (560, 372); midpoint front-long: (790, 442) -->
+    <!-- ridge is mid of mid: lift by 44 (subtract y) -->
+    <!-- ridge front pt: (790,442) -> lift -> (790, 398)
+         ridge back pt:  (560,372) -> lift -> (560, 328) -->
+    <line x1="560" y1="328" x2="790" y2="398" stroke="#374151" stroke-width="1.8"/>
+
+    <!-- Roof faces (two slopes + two gable ends) -->
+    <!-- North slope: 350,432  770,312  560,328  -> wait we need: front-left top edge to ridge front -->
+    <!-- We'll define 4 roof polygons by joining wall-top corners to ridge endpoints -->
+    <!-- left slope: front-left-top edge (350,432)-(580,502) and ridge (560,328)-(790,398) -->
+    <polygon points="350,432 580,502 790,398 560,328" fill="#a8b5c5" stroke="#374151"/>
+    <!-- right slope: back-left-top (770,312)-back-right-top (1000,382) and ridge -->
+    <polygon points="770,312 1000,382 790,398 560,328" fill="#bdc8d6" stroke="#374151"/>
+    <!-- gable end (left short): (350,432)-(770,312)-(560,328) -->
+    <polygon points="350,432 770,312 560,328" fill="#cfd8e3" stroke="#374151"/>
+    <!-- gable end (right short): (580,502)-(1000,382)-(790,398) -->
+    <polygon points="580,502 1000,470 1000,382 790,398" fill="#b8c4d2" stroke="#374151"/>
+  </g>
+
+  <!-- Door (on front-left wall) -->
+  <g stroke="#374151" stroke-width="1" fill="#516275">
+    <polygon points="430,500 470,488 470,455 430,467"/>
+  </g>
+  <!-- Windows on front-left wall -->
+  <g stroke="#374151" stroke-width="1" fill="#bcdcee">
+    <polygon points="385,478 410,470 410,452 385,460"/>
+    <polygon points="495,478 520,470 520,452 495,460"/>
+  </g>
+  <!-- Windows on front-right wall -->
+  <g stroke="#374151" stroke-width="1" fill="#bcdcee">
+    <polygon points="680,558 720,547 720,520 680,531"/>
+    <polygon points="830,515 870,503 870,476 830,487"/>
+  </g>
+
+  <!-- Trees -->
+  <g>
+    <ellipse cx="180" cy="600" rx="36" ry="20" fill="#7fa07f" stroke="#3f5d3f"/>
+    <polygon points="180,580 168,610 192,610" fill="#5d7d5d" stroke="#3f5d3f"/>
+    <ellipse cx="1080" cy="610" rx="44" ry="22" fill="#7fa07f" stroke="#3f5d3f"/>
+  </g>
+
+  <!-- Shadow under building -->
+  <polygon points="370,540 770,420 1020,490 600,610" fill="#000" opacity="0.08"/>
+
+  <!-- Coordinate axes (bottom-left) -->
+  <g transform="translate(80,640)" stroke-width="2">
+    <line x1="0" y1="0" x2="40" y2="-20" stroke="#dc2626"/>
+    <text x="44" y="-18" font-size="10" fill="#dc2626">X</text>
+    <line x1="0" y1="0" x2="-32" y2="-16" stroke="#16a34a"/>
+    <text x="-46" y="-16" font-size="10" fill="#16a34a">Y</text>
+    <line x1="0" y1="0" x2="0" y2="-40" stroke="#2563eb"/>
+    <text x="4" y="-44" font-size="10" fill="#2563eb">Z</text>
+  </g>
+
+  <!-- View label -->
+  <text x="20" y="30" font-size="13" font-weight="600" fill="#1a1a1a">3D View: {3D}</text>
+  <text x="20" y="48" font-size="11" fill="#4b5563">PCA_SiteSurvey_2026_05_20</text>
+
+  <!-- Bottom view-control bar -->
+  <rect x="0" y="690" width="1200" height="30" fill="#e8e8e8" stroke="#cfcfcf"/>
+  <g font-size="11" fill="#1a1a1a">
+    <text x="14" y="710">1 : 100</text>
+    <text x="80" y="710">▦  ☼  ◳  ▢  ⌖  ⊞  ⊕  ⊟  ⊜</text>
+    <text x="1080" y="710" fill="#5a5a5a">Ready</text>
+  </g>
+</svg>

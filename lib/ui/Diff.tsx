@@ -16,6 +16,8 @@ export type DiffProps = {
   onAccept: () => void;
   onReject: () => void;
   context?: "inline" | "overlay";
+  /** Stack before/after vertically (for very narrow containers, e.g. ~360px). */
+  compact?: boolean;
 };
 
 export function Diff({
@@ -27,6 +29,7 @@ export function Diff({
   onAccept,
   onReject,
   context = "inline",
+  compact = false,
 }: DiffProps) {
   const [expanded, setExpanded] = useState(false);
   const [flash, setFlash] = useState(false);
@@ -73,8 +76,13 @@ export function Diff({
 
       <div
         className={cn(
-          "grid grid-cols-2 divide-x divide-slate-800 bg-[#020617]",
-          context === "overlay" ? "h-[440px]" : "h-[160px]",
+          "bg-[#020617]",
+          compact
+            ? "grid grid-cols-1 divide-y divide-slate-800 h-[260px]"
+            : cn(
+                "grid grid-cols-2 divide-x divide-slate-800",
+                context === "overlay" ? "h-[440px]" : "h-[160px]",
+              ),
         )}
       >
         <div className="relative flex flex-col">
