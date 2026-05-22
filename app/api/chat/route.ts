@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
-import { runAgentLoop } from "@/lib/agent/loop";
+import { runAgentLoop, type AgentMode } from "@/lib/agent/loop";
 import { initialSnapshot } from "@/lib/scene/states";
 import type { SceneSnapshot } from "@/lib/scene/types";
 
@@ -14,7 +14,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { messages?: Anthropic.MessageParam[]; currentSnapshot?: SceneSnapshot };
+  let body: {
+    messages?: Anthropic.MessageParam[];
+    currentSnapshot?: SceneSnapshot;
+    mode?: AgentMode;
+  };
   try {
     body = await req.json();
   } catch {
@@ -25,12 +29,15 @@ export async function POST(req: NextRequest) {
     ? body.messages
     : [];
   const currentSnapshot: SceneSnapshot = body?.currentSnapshot ?? initialSnapshot;
+  const mode: AgentMode | undefined =
+    body?.mode === "plan" || body?.mode === "standard" ? body.mode : undefined;
 
   try {
     const convo = await runAgentLoop({
       messages,
       currentSnapshot,
       signal: req.signal,
+      mode,
     });
     return Response.json({ messages: convo });
   } catch (e) {

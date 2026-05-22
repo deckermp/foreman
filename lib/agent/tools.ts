@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { SceneMode, SceneSnapshot } from "@/lib/scene/types";
+import type { Plan, PlanStep } from "./plan-types";
 
 export type ToolDiff = {
   before: { id: string; description: string; pointCount?: number; mode: SceneMode };
@@ -10,6 +11,7 @@ export type ToolDiff = {
 
 export type ToolResult =
   | { ok: true; diff: ToolDiff }
+  | { ok: true; plan: Plan }
   | { ok: false; error: string };
 
 export type ToolContext = {
@@ -61,6 +63,47 @@ export const TOOLS: Anthropic.Tool[] = [
             "Which dimension scope to place. Default 'exterior'.",
         },
       },
+    },
+  },
+  {
+    name: "propose_plan",
+    description:
+      "Plan-mode only. Proposes a multi-step execution plan for the user to approve BEFORE any execution tools run. Use this when the user's request would require more than one of filter_ground, extract_footprint_and_fit_walls, or place_dimensions. Each step's rationale must be one short sentence explaining WHY the step is needed.",
+    input_schema: {
+      type: "object",
+      properties: {
+        steps: {
+          type: "array",
+          description:
+            "Ordered list of execution steps. Steps must use only the execution tools and must be in the natural workflow order.",
+          items: {
+            type: "object",
+            properties: {
+              tool: {
+                type: "string",
+                enum: [
+                  "filter_ground",
+                  "extract_footprint_and_fit_walls",
+                  "place_dimensions",
+                ],
+                description: "Which execution tool this step calls.",
+              },
+              args: {
+                type: "object",
+                description:
+                  "Arguments to pass to the tool. May be {} if defaults are fine.",
+              },
+              rationale: {
+                type: "string",
+                description:
+                  "One short sentence on WHY this step is in the plan.",
+              },
+            },
+            required: ["tool", "rationale"],
+          },
+        },
+      },
+      required: ["steps"],
     },
   },
 ];
@@ -226,6 +269,60 @@ function runPlaceDimensions(
   };
 }
 
+const VALID_PLAN_TOOLS: ReadonlySet<string> = new Set([
+  "filter_ground",
+  "extract_footprint_and_fit_walls",
+  "place_dimensions",
+]);
+
+function runProposePlan(input: Record<string, unknown>): ToolResult {
+  const rawSteps = Array.isArray(input.steps) ? input.steps : null;
+  if (!rawSteps || rawSteps.length === 0) {
+    return {
+      ok: false,
+      error:
+        "propose_plan requires a non-empty `steps` array. Each step needs { tool, args, rationale }.",
+    };
+  }
+
+  const steps: PlanStep[] = [];
+  for (let i = 0; i < rawSteps.length; i++) {
+    const raw = rawSteps[i] as Record<string, unknown> | null;
+    if (!raw || typeof raw !== "object") {
+      return { ok: false, error: `Step ${i + 1} is not an object.` };
+    }
+    const tool = typeof raw.tool === "string" ? raw.tool : "";
+    const rationale = typeof raw.rationale === "string" ? raw.rationale : "";
+    const args =
+      raw.args && typeof raw.args === "object"
+        ? (raw.args as Record<string, unknown>)
+        : {};
+    if (!VALID_PLAN_TOOLS.has(tool)) {
+      return {
+        ok: false,
+        error: `Step ${i + 1}: '${tool}' is not a valid execution tool.`,
+      };
+    }
+    if (!rationale.trim()) {
+      return {
+        ok: false,
+        error: `Step ${i + 1}: rationale is required (one short sentence).`,
+      };
+    }
+    steps.push({
+      index: i + 1,
+      tool: tool as PlanStep["tool"],
+      args,
+      rationale,
+    });
+  }
+
+  const id = `plan-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 6)}`;
+  return { ok: true, plan: { id, steps, status: "proposed" } };
+}
+
 export function runTool(
   name: string,
   input: unknown,
@@ -249,6 +346,8 @@ export function runTool(
             ? (safeInput.scope as "interior" | "exterior")
             : undefined,
       });
+    case "propose_plan":
+      return runProposePlan(safeInput);
     default:
       return { ok: false, error: `Unknown tool: ${name}` };
   }

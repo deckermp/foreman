@@ -17,9 +17,11 @@ import { Button } from "@/lib/ui/Button";
 import { cn } from "@/lib/ui/utils";
 import { STEPS, WorkflowStep, initialSnapshot, stepFromSnapshot } from "@/lib/scene/states";
 import type { SceneSnapshot } from "@/lib/scene/types";
+import type { AgentMode } from "@/lib/agent/loop";
 
 export default function DemoPage() {
   const [history, setHistory] = useState<SceneSnapshot[]>([initialSnapshot]);
+  const [mode, setMode] = useState<AgentMode>("standard");
   const current = history[history.length - 1];
   const step = stepFromSnapshot(current);
 
@@ -59,6 +61,27 @@ export default function DemoPage() {
           )}
         </div>
         <div className="flex items-center gap-3 font-mono text-[11px]">
+          {/* --- Plan-mode toggle (Item B) --- */}
+          <div className="flex items-center gap-2">
+            <span className="uppercase tracking-wider text-slate-500">Mode</span>
+            <div className="flex items-center rounded border border-slate-800 bg-slate-900 p-0.5">
+              {(["standard", "plan"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  className={cn(
+                    "rounded-sm px-2 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors",
+                    mode === m
+                      ? "bg-slate-800 text-brand-cyan"
+                      : "text-slate-500 hover:text-slate-300",
+                  )}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
           <Badge variant="muted">
             <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
             PCA · v3
@@ -164,6 +187,7 @@ export default function DemoPage() {
             history={history}
             onAcceptDiff={handleAcceptDiff}
             onRejectDiff={handleRejectDiff}
+            mode={mode}
           />
         </div>
       </div>

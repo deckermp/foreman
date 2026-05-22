@@ -1,20 +1,25 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { SYSTEM_PROMPT } from "./system-prompt";
+import { PLAN_MODE_SYSTEM_SUFFIX } from "./plan-mode";
 import { TOOLS, runTool } from "./tools";
 import type { SceneSnapshot } from "@/lib/scene/types";
 
 const MAX_ROUNDS = 6;
 
+export type AgentMode = "standard" | "plan";
+
 export type RunAgentLoopArgs = {
   messages: Anthropic.MessageParam[];
   currentSnapshot: SceneSnapshot;
   signal?: AbortSignal;
+  mode?: AgentMode;
 };
 
 export async function runAgentLoop({
   messages,
   currentSnapshot,
   signal,
+  mode,
 }: RunAgentLoopArgs): Promise<Anthropic.MessageParam[]> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
@@ -24,12 +29,15 @@ export async function runAgentLoop({
   const client = new Anthropic({ apiKey });
   const convo: Anthropic.MessageParam[] = [...messages];
 
+  const systemPrompt =
+    mode === "plan" ? SYSTEM_PROMPT + PLAN_MODE_SYSTEM_SUFFIX : SYSTEM_PROMPT;
+
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const res = await client.messages.create(
       {
         model: "claude-sonnet-4-6",
         max_tokens: 1024,
-        system: SYSTEM_PROMPT,
+        system: systemPrompt,
         tools: TOOLS,
         messages: convo,
       },
