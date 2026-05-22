@@ -36,6 +36,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# AI Studio visual-target reference repos — inspiration only, do not import
+/references/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
