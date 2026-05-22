@@ -1,0 +1,38 @@
+{
+  "firm_name": "Pacific Coast Architects",
+  "naming_conventions": {
+    "sheet_prefix": "PCA",
+    "dimension_layer": "A-DIMS-EXT"
+  },
+  "dimension_styles": {
+    "exterior": {
+      "offset_mm": 1500,
+      "text_height_mm": 2.5,
+      "arrow_style": "tick",
+      "chain": true
+    },
+    "interior": {
+      "offset_mm": 600,
+      "text_height_mm": 2.0,
+      "arrow_style": "arrow",
+      "chain": false
+    }
+  },
+  "tag_styles": {
+    "door": { "shape": "circle", "prefix": "D" },
+    "window": { "shape": "hexagon", "prefix": "W" }
+  },
+  "sheet_template": {
+    "size": "ARCH-D",
+    "titleblock": {
+      "logo": "PCA",
+      "firm_address": "1 Market St, San Francisco"
+    },
+    "north_arrow": true
+  },
+  "wall_fit": {
+    "tolerance_mm": 10,
+    "min_wall_length_m": 0.5,
+    "prefer_orthogonal": true
+  }
+}

@@ -15,19 +15,26 @@ import { LeftPane } from "@/lib/ui/LeftPane";
 import { Badge } from "@/lib/ui/Badge";
 import { Button } from "@/lib/ui/Button";
 import { cn } from "@/lib/ui/utils";
-import { STEPS, WorkflowStep, initialSnapshot } from "@/lib/scene/states";
+import { STEPS, WorkflowStep, initialSnapshot, stepFromSnapshot } from "@/lib/scene/states";
 import type { SceneSnapshot } from "@/lib/scene/types";
 
 export default function DemoPage() {
-  const [step, setStep] = useState<WorkflowStep>(WorkflowStep.RAW_SCAN);
   const [history, setHistory] = useState<SceneSnapshot[]>([initialSnapshot]);
-
   const current = history[history.length - 1];
+  const step = stepFromSnapshot(current);
 
   function handleUndo(snapshotId: string) {
     const idx = history.findIndex((s) => s.id === snapshotId);
     if (idx === -1) return;
     setHistory(history.slice(0, idx + 1));
+  }
+
+  function handleAcceptDiff(snap: SceneSnapshot) {
+    setHistory((h) => [...h, snap]);
+  }
+
+  function handleRejectDiff() {
+    // No state change on reject — the diff just disappears from the chat.
   }
 
   const showSheetPath = step >= WorkflowStep.DRAFT_SITE_PLAN;
@@ -80,18 +87,17 @@ export default function DemoPage() {
               </span>
               <div className="flex items-center rounded border border-slate-800 bg-slate-900 p-0.5">
                 {STEPS.map((s, idx) => (
-                  <button
+                  <span
                     key={s.id}
-                    onClick={() => setStep(s.id)}
                     className={cn(
-                      "whitespace-nowrap rounded-sm px-2 py-1 font-mono text-[10px] uppercase transition-colors",
+                      "whitespace-nowrap rounded-sm px-2 py-1 font-mono text-[10px] uppercase",
                       step === s.id
                         ? "bg-slate-800 text-brand-cyan"
-                        : "text-slate-500 hover:text-slate-300",
+                        : "text-slate-500",
                     )}
                   >
                     {idx + 1}. {s.short}
-                  </button>
+                  </span>
                 ))}
               </div>
             </div>
@@ -153,7 +159,12 @@ export default function DemoPage() {
 
         {/* Right pane */}
         <div className="w-[400px] shrink-0 border-l border-slate-800">
-          <Chat />
+          <Chat
+            currentSnapshot={current}
+            history={history}
+            onAcceptDiff={handleAcceptDiff}
+            onRejectDiff={handleRejectDiff}
+          />
         </div>
       </div>
     </div>

@@ -1,9 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ArrowRight, CheckCircle2, CornerDownRight, Play, Settings } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Boxes,
+  CheckCircle2,
+  CornerDownRight,
+  LayoutGrid,
+  Map as MapIcon,
+  Play,
+  Settings,
+} from "lucide-react";
 import { cn } from "./utils";
 import { Badge } from "./Badge";
+import { Diff } from "./Diff";
+import type { SceneMode, SceneSnapshot } from "@/lib/scene/types";
 
 type TextBlock = { type: "text"; text: string };
 type ToolUseBlock = {
@@ -16,6 +27,7 @@ type ToolResultBlock = {
   type: "tool_result";
   tool_use_id: string;
   content: string;
+  is_error?: boolean;
 };
 type ContentBlock = TextBlock | ToolUseBlock | ToolResultBlock;
 
@@ -24,11 +36,22 @@ type Message = {
   content: string | ContentBlock[];
 };
 
+type ToolDiffPayload = {
+  before: { id: string; description: string; pointCount?: number; mode: SceneMode };
+  after: { id: string; description: string; pointCount?: number; mode: SceneMode; data?: unknown };
+  summary: string;
+  affected: { id: string; kind: string; detail: string }[];
+};
+
+type ParsedToolResult =
+  | { ok: true; diff: ToolDiffPayload }
+  | { ok: false; error: string }
+  | null;
+
 const SUGGESTED_ACTIONS = [
-  "Clean ground and vegetation returns",
-  "Match scan to survey control",
-  "Fit exterior walls",
-  "Draft A100 site plan",
+  "Clean the point cloud",
+  "Fit the exterior walls",
+  "Dimension the exterior",
 ];
 
 function asBlocks(content: Message["content"]): ContentBlock[] {
@@ -36,12 +59,84 @@ function asBlocks(content: Message["content"]): ContentBlock[] {
   return content;
 }
 
-export function Chat() {
+function parseToolResult(raw: string): ParsedToolResult {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      if (parsed.ok === true && parsed.diff) {
+        return parsed as { ok: true; diff: ToolDiffPayload };
+      }
+      if (parsed.ok === false && typeof parsed.error === "string") {
+        return parsed as { ok: false; error: string };
+      }
+    }
+  } catch {
+    /* not JSON */
+  }
+  return null;
+}
+
+export type ChatProps = {
+  currentSnapshot: SceneSnapshot;
+  history: SceneSnapshot[];
+  onAcceptDiff: (snapshot: SceneSnapshot) => void;
+  onRejectDiff: () => void;
+};
+
+export function Chat({
+  currentSnapshot,
+  history,
+  onAcceptDiff,
+  onRejectDiff,
+}: ChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // tool_use ids that the user has resolved (accepted or rejected) — keeps the
+  // diff from re-appearing forever.
+  const [resolved, setResolved] = useState<Set<string>>(new Set());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Walk the conversation; pair each tool_use with its tool_result and decide
+  // which diff (if any) is still pending. We only show one diff at a time —
+  // the most recent unresolved successful diff.
+  const { pendingDiff, consumedToolUseIds } = useMemo(() => {
+    const consumed = new Set<string>();
+    let pending: { toolUseId: string; toolName: string; diff: ToolDiffPayload } | null = null;
+
+    // Index tool_results by tool_use_id
+    const resultByUseId = new Map<string, ToolResultBlock>();
+    for (const m of messages) {
+      const blocks = asBlocks(m.content);
+      for (const b of blocks) {
+        if (b.type === "tool_result") {
+          resultByUseId.set(b.tool_use_id, b);
+        }
+      }
+    }
+
+    // Walk in order; latest unresolved success wins
+    for (const m of messages) {
+      const blocks = asBlocks(m.content);
+      for (const b of blocks) {
+        if (b.type !== "tool_use") continue;
+        const result = resultByUseId.get(b.id);
+        if (!result) continue;
+        const parsed = parseToolResult(result.content);
+        if (!parsed) continue;
+        if (parsed.ok) {
+          // Consume the result block (so it doesn't double-render as text)
+          consumed.add(b.id);
+          if (!resolved.has(b.id)) {
+            pending = { toolUseId: b.id, toolName: b.name, diff: parsed.diff };
+          }
+        }
+      }
+    }
+
+    return { pendingDiff: pending, consumedToolUseIds: consumed };
+  }, [messages, resolved]);
 
   async function submit(text?: string) {
     const trimmed = (text ?? input).trim();
@@ -55,7 +150,7 @@ export function Chat() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next, currentSnapshot }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -77,6 +172,26 @@ export function Chat() {
     }
   }
 
+  function handleAccept() {
+    if (!pendingDiff) return;
+    const a = pendingDiff.diff.after;
+    const snap: SceneSnapshot = {
+      id: a.id,
+      description: a.description,
+      mode: a.mode,
+      pointCount: a.pointCount,
+      data: a.data,
+    };
+    setResolved((s) => new Set(s).add(pendingDiff.toolUseId));
+    onAcceptDiff(snap);
+  }
+
+  function handleReject() {
+    if (!pendingDiff) return;
+    setResolved((s) => new Set(s).add(pendingDiff.toolUseId));
+    onRejectDiff();
+  }
+
   return (
     <aside className="flex h-full w-full flex-col bg-slate-950 text-slate-100">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900 px-4">
@@ -84,6 +199,9 @@ export function Chat() {
           Foreman agent
         </span>
         <div className="flex items-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+            snap:{currentSnapshot.id} · {history.length}
+          </span>
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-cyan" />
           <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
             {pending ? "thinking" : "ready"}
@@ -98,14 +216,21 @@ export function Chat() {
               System
             </span>
             <p className="text-sm leading-relaxed text-slate-400">
-              Synthetic scan loaded · 312,000 points · drone_2026_05_20.las. Suggest
-              cleaning returns next.
+              {currentSnapshot.description}. Suggest cleaning returns next.
             </p>
           </div>
         )}
 
         {messages.map((m, i) => (
-          <MessageRow key={i} message={m} />
+          <MessageRow
+            key={i}
+            message={m}
+            consumed={consumedToolUseIds}
+            pendingToolUseId={pendingDiff?.toolUseId ?? null}
+            pendingDiff={pendingDiff}
+            onAccept={handleAccept}
+            onReject={handleReject}
+          />
         ))}
 
         {pending && (
@@ -154,7 +279,7 @@ export function Chat() {
             onKeyDown={handleKeyDown}
             disabled={pending}
             rows={2}
-            placeholder="Ask Foreman to clean, align, fit, or draft…"
+            placeholder="Ask Foreman to clean, fit, or dimension…"
             className="w-full resize-none rounded-lg border border-slate-800 bg-slate-900 px-3 py-2.5 pr-10 text-sm text-slate-100 placeholder:text-slate-600 focus:border-brand-cyan focus:outline-none focus:ring-1 focus:ring-brand-cyan/40 disabled:opacity-50"
           />
           <button
@@ -174,9 +299,28 @@ export function Chat() {
   );
 }
 
-function MessageRow({ message }: { message: Message }) {
+function MessageRow({
+  message,
+  consumed,
+  pendingToolUseId,
+  pendingDiff,
+  onAccept,
+  onReject,
+}: {
+  message: Message;
+  consumed: Set<string>;
+  pendingToolUseId: string | null;
+  pendingDiff: { toolUseId: string; toolName: string; diff: ToolDiffPayload } | null;
+  onAccept: () => void;
+  onReject: () => void;
+}) {
   const blocks = asBlocks(message.content);
   const isUser = message.role === "user";
+
+  // If this is a user message that's only tool_result blocks, render the
+  // results in a more subdued way (or skip the avatar).
+  const onlyToolResults =
+    isUser && blocks.every((b) => b.type === "tool_result");
 
   return (
     <div
@@ -185,28 +329,30 @@ function MessageRow({ message }: { message: Message }) {
         isUser ? "bg-slate-950" : "bg-slate-900/40",
       )}
     >
-      <div className="flex items-center gap-2">
-        <div
-          className={cn(
-            "flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[10px]",
-            isUser
-              ? "border-slate-700 bg-slate-800 text-slate-300"
-              : "border-brand-cyan/40 bg-brand-shadow/30 text-brand-cyan",
-          )}
-        >
-          {isUser ? "U" : "F"}
+      {!onlyToolResults && (
+        <div className="flex items-center gap-2">
+          <div
+            className={cn(
+              "flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[10px]",
+              isUser
+                ? "border-slate-700 bg-slate-800 text-slate-300"
+                : "border-brand-cyan/40 bg-brand-shadow/30 text-brand-cyan",
+            )}
+          >
+            {isUser ? "U" : "F"}
+          </div>
+          <span
+            className={cn(
+              "font-mono text-[10px] font-semibold uppercase tracking-wider",
+              isUser ? "text-slate-500" : "text-brand-cyan",
+            )}
+          >
+            {isUser ? "You" : "Foreman"}
+          </span>
         </div>
-        <span
-          className={cn(
-            "font-mono text-[10px] font-semibold uppercase tracking-wider",
-            isUser ? "text-slate-500" : "text-brand-cyan",
-          )}
-        >
-          {isUser ? "You" : "Foreman"}
-        </span>
-      </div>
+      )}
 
-      <div className="flex flex-col gap-2 pl-7">
+      <div className={cn("flex flex-col gap-2", onlyToolResults ? "" : "pl-7")}>
         {blocks.map((b, idx) => {
           if (b.type === "text") {
             return b.text ? (
@@ -215,8 +361,35 @@ function MessageRow({ message }: { message: Message }) {
               </p>
             ) : null;
           }
-          if (b.type === "tool_use") return <ToolUseRow key={idx} block={b} />;
-          if (b.type === "tool_result") return <ToolResultRow key={idx} block={b} />;
+          if (b.type === "tool_use") {
+            const isPendingThisDiff = pendingToolUseId === b.id && pendingDiff;
+            return (
+              <div key={idx} className="flex flex-col gap-2">
+                <ToolUseRow block={b} />
+                {isPendingThisDiff && (
+                  <Diff
+                    toolName={pendingDiff.toolName}
+                    summary={pendingDiff.diff.summary}
+                    affected={pendingDiff.diff.affected}
+                    before={{
+                      label: `BEFORE · ${pendingDiff.diff.before.id}`,
+                      preview: <SnapshotPreview snap={pendingDiff.diff.before} tone="before" />,
+                    }}
+                    after={{
+                      label: `AFTER · ${pendingDiff.diff.after.id}`,
+                      preview: <SnapshotPreview snap={pendingDiff.diff.after} tone="after" />,
+                    }}
+                    onAccept={onAccept}
+                    onReject={onReject}
+                  />
+                )}
+              </div>
+            );
+          }
+          if (b.type === "tool_result") {
+            if (consumed.has(b.tool_use_id)) return null;
+            return <ToolResultRow key={idx} block={b} />;
+          }
           return null;
         })}
       </div>
@@ -248,10 +421,63 @@ function ToolUseRow({ block }: { block: ToolUseBlock }) {
 }
 
 function ToolResultRow({ block }: { block: ToolResultBlock }) {
+  const parsed = parseToolResult(block.content);
+  if (parsed && !parsed.ok) {
+    return (
+      <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2 font-mono text-[11px] text-amber-200">
+        <span className="text-amber-400">↳ error </span>
+        <span className="text-amber-100">{parsed.error}</span>
+      </div>
+    );
+  }
   return (
     <div className="rounded border border-slate-800 bg-slate-900/40 p-2 font-mono text-[11px] text-slate-400">
       <span className="text-slate-600">↳ result </span>
       <span className="text-slate-300">{block.content}</span>
+    </div>
+  );
+}
+
+function SnapshotPreview({
+  snap,
+  tone,
+}: {
+  snap: { id: string; description: string; pointCount?: number; mode: SceneMode };
+  tone: "before" | "after";
+}) {
+  const Icon = snap.mode === "sheet" ? LayoutGrid : snap.mode === "2d_plan" ? MapIcon : Boxes;
+  const isAfter = tone === "after";
+  return (
+    <div
+      className={cn(
+        "flex h-full flex-col items-start justify-end gap-1 p-3",
+        isAfter
+          ? "bg-gradient-to-br from-brand-cyan/10 via-brand-shadow/20 to-slate-950 text-brand-cyan"
+          : "bg-gradient-to-br from-slate-800/30 via-slate-900 to-slate-950 text-slate-400",
+      )}
+    >
+      <Icon
+        className={cn(
+          "mb-auto h-8 w-8 mt-4 self-center",
+          isAfter ? "text-brand-cyan/80" : "text-slate-500",
+        )}
+      />
+      <span className="font-mono text-[10px] uppercase tracking-wider opacity-80">
+        {snap.mode.replace("_", " ")}
+      </span>
+      <span
+        className={cn(
+          "line-clamp-2 text-[11px] leading-snug",
+          isAfter ? "text-slate-100" : "text-slate-300",
+        )}
+      >
+        {snap.description}
+      </span>
+      {snap.pointCount !== undefined && (
+        <span className="font-mono text-[10px] tabular-nums opacity-70">
+          {snap.pointCount.toLocaleString()} pts
+        </span>
+      )}
     </div>
   );
 }
