@@ -1,0 +1,24 @@
+{
+  "id": "dimension-exterior",
+  "name": "Dimension exterior per PCA",
+  "description": "Agent should call place_dimensions on a 2d_plan, producing a sheet snapshot with 4 exterior dim chains and PCA conventions (1500mm offset, tick style).",
+  "input": {
+    "initialSnapshot": {
+      "id": "snap-walls-1",
+      "description": "Fitted footprint · 4 exterior walls · 15.0m × 10.0m",
+      "mode": "2d_plan",
+      "pointCount": 95000
+    },
+    "userMessage": "Dimension the exterior per PCA standards."
+  },
+  "expected": {
+    "scorer": "structural",
+    "structural": {
+      "expectedTool": "place_dimensions",
+      "expectedAfterMode": "sheet",
+      "expectedAffectedLength": 4,
+      "expectedSummaryContains": ["1500mm", "tick"],
+      "noErrors": true
+    }
+  }
+}

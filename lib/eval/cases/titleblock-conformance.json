@@ -1,0 +1,26 @@
+{
+  "id": "titleblock-conformance",
+  "name": "Titleblock conformance",
+  "description": "Agent should answer a titleblock question using firm KB facts. Judged by an LLM rubric for naming Pacific Coast Architects, the PCA prefix, the SF address, and the ARCH-D sheet size.",
+  "input": {
+    "initialSnapshot": {
+      "id": "snap-sheet-1",
+      "description": "Dimensioned site plan · PCA exterior chain dims · 1500mm offset",
+      "mode": "sheet",
+      "pointCount": 95000
+    },
+    "userMessage": "What should the titleblock say for this sheet?"
+  },
+  "expected": {
+    "scorer": "llm-judge",
+    "rubric": {
+      "requiredStrings": [
+        "Pacific Coast Architects",
+        "PCA",
+        "1 Market St, San Francisco",
+        "ARCH-D"
+      ],
+      "instructions": "The architect's titleblock must reference the firm name, the PCA sheet prefix, the firm address, and the ARCH-D sheet size. Pass only if the assistant's final reply mentions ALL four facts (case-insensitive substring match is fine). A passing reply may include other firm details, but must not contradict any of these four."
+    }
+  }
+}

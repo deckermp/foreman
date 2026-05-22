@@ -1,0 +1,23 @@
+{
+  "id": "scan-cleanup",
+  "name": "Scan cleanup",
+  "description": "Agent should call filter_ground on a raw point cloud, resulting in ~95k cleaned points still in 3d_points mode.",
+  "input": {
+    "initialSnapshot": {
+      "id": "snap-0",
+      "description": "Raw drone LIDAR scan, synthetic site survey",
+      "mode": "3d_points",
+      "pointCount": 312000
+    },
+    "userMessage": "Clean the scan."
+  },
+  "expected": {
+    "scorer": "structural",
+    "structural": {
+      "expectedTool": "filter_ground",
+      "expectedAfterPointCount": 95000,
+      "expectedAfterMode": "3d_points",
+      "noErrors": true
+    }
+  }
+}
