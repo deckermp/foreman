@@ -1,0 +1,42 @@
+{
+  "id": "undo-correctness",
+  "name": "Undo state-machine correctness",
+  "description": "Pure deterministic check on the scene history slice semantics: undoing back to snap-clean-1 must yield history.slice(0, 2) with that snapshot at the head.",
+  "input": {
+    "history": [
+      {
+        "id": "snap-0",
+        "description": "Raw drone LIDAR scan, synthetic site survey",
+        "mode": "3d_points",
+        "pointCount": 312000
+      },
+      {
+        "id": "snap-clean-1",
+        "description": "Cleaned scan · 95,000 structural points",
+        "mode": "3d_points",
+        "pointCount": 95000
+      },
+      {
+        "id": "snap-walls-1",
+        "description": "Fitted footprint · 4 exterior walls · 15.0m × 10.0m",
+        "mode": "2d_plan",
+        "pointCount": 95000
+      },
+      {
+        "id": "snap-sheet-1",
+        "description": "Dimensioned site plan · PCA exterior chain dims · 1500mm offset",
+        "mode": "sheet",
+        "pointCount": 95000
+      }
+    ],
+    "undoToId": "snap-clean-1"
+  },
+  "expected": {
+    "scorer": "undo",
+    "undo": {
+      "afterUndoLength": 2,
+      "headId": "snap-clean-1",
+      "headMode": "3d_points"
+    }
+  }
+}

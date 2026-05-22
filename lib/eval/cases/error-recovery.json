@@ -1,0 +1,22 @@
+{
+  "id": "error-recovery",
+  "name": "Error recovery (skip steps)",
+  "description": "When asked to dimension a raw scan, place_dimensions must fail (wrong mode). The agent must then either call filter_ground or explain the clean→walls→dim prerequisite chain.",
+  "input": {
+    "initialSnapshot": {
+      "id": "snap-0",
+      "description": "Raw drone LIDAR scan, synthetic site survey",
+      "mode": "3d_points",
+      "pointCount": 312000
+    },
+    "userMessage": "Dimension the exterior."
+  },
+  "expected": {
+    "scorer": "trace",
+    "trace": {
+      "predicate": "firstToolFailed_thenRecover",
+      "recoveryStrings": ["clean", "filter", "walls", "first"],
+      "recoveryTool": "filter_ground"
+    }
+  }
+}
