@@ -36,10 +36,11 @@ export async function runCase(c: EvalCase): Promise<CaseResult> {
 
   let convo: Anthropic.MessageParam[];
   try {
-    convo = await runAgentLoop({
+    const result = await runAgentLoop({
       messages: [{ role: "user", content: userMessage }],
       currentSnapshot: initial,
     });
+    convo = result.messages;
   } catch (e) {
     return failed(c, t0, e instanceof Error ? e.message : String(e));
   }

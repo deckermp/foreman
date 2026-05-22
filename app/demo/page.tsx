@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Bug,
   Crosshair,
   Maximize2,
   RotateCcw,
@@ -16,6 +17,7 @@ import { Badge } from "@/lib/ui/Badge";
 import { Button } from "@/lib/ui/Button";
 import { RevitChrome } from "@/lib/ui/RevitChrome";
 import { cn } from "@/lib/ui/utils";
+import { logDebugBanner } from "@/lib/ui/debug-console";
 import { STEPS, WorkflowStep, initialSnapshot, stepFromSnapshot } from "@/lib/scene/states";
 import type { SceneSnapshot } from "@/lib/scene/types";
 import type { AgentMode } from "@/lib/agent/loop";
@@ -26,8 +28,26 @@ export default function DemoPage() {
   const [history, setHistory] = useState<SceneSnapshot[]>([initialSnapshot]);
   const [view, setView] = useState<View>("foreman");
   const [mode, setMode] = useState<AgentMode>("standard");
+  const [debug, setDebug] = useState<boolean>(false);
   const current = history[history.length - 1];
   const step = stepFromSnapshot(current);
+
+  // Seed debug from ?debug=1 once on mount, then let the toggle own it.
+  useEffect(() => {
+    const initial =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("debug") === "1";
+    setDebug(initial);
+    logDebugBanner(initial);
+  }, []);
+
+  function toggleDebug() {
+    setDebug((d) => {
+      const next = !d;
+      logDebugBanner(next);
+      return next;
+    });
+  }
 
   function handleUndo(snapshotId: string) {
     const idx = history.findIndex((s) => s.id === snapshotId);
@@ -67,6 +87,7 @@ export default function DemoPage() {
         <div className="flex items-center gap-3 font-mono text-[11px]">
           <ViewToggle view={view} setView={setView} />
           <ModeToggle mode={mode} setMode={setMode} />
+          <DebugToggle debug={debug} onToggle={toggleDebug} />
           <Badge variant="muted">
             <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
             PCA · v3
@@ -89,6 +110,7 @@ export default function DemoPage() {
                 onAcceptDiff={handleAcceptDiff}
                 onRejectDiff={handleRejectDiff}
                 mode={mode}
+                debug={debug}
                 headerSubtitle="for Revit"
                 inputPlaceholder="Ask Foreman inside Revit…"
                 compactDiff
@@ -191,11 +213,41 @@ export default function DemoPage() {
             onAcceptDiff={handleAcceptDiff}
             onRejectDiff={handleRejectDiff}
             mode={mode}
+            debug={debug}
           />
         </div>
       </div>
       )}
     </div>
+  );
+}
+
+function DebugToggle({
+  debug,
+  onToggle,
+}: {
+  debug: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={
+        debug
+          ? "Debug streaming ON — Anthropic round-trips logged to browser console"
+          : "Enable debug streaming (?debug=1)"
+      }
+      className={cn(
+        "flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider transition-colors",
+        debug
+          ? "border-cyan-400/40 bg-cyan-900/40 text-cyan-200"
+          : "border-slate-800 bg-slate-900 text-slate-500 hover:text-slate-300",
+      )}
+    >
+      <Bug className="h-3 w-3" />
+      Debug
+    </button>
   );
 }
 

@@ -17,8 +17,10 @@ import { Diff } from "./Diff";
 import { PlanCard } from "./PlanCard";
 import { TeachCallout, type TeachCalloutVariant } from "./TeachCallout";
 import { autoLinkGlossary } from "./Glossary";
+import { logDebugTrace } from "./debug-console";
 import type { Plan } from "@/lib/agent/plan-types";
 import type { AgentMode } from "@/lib/agent/loop";
+import type { DebugTrace } from "@/lib/agent/debug-types";
 import type { SceneMode, SceneSnapshot } from "@/lib/scene/types";
 
 function parseTeachPrefix(text: string): {
@@ -140,6 +142,8 @@ export type ChatProps = {
   onAcceptDiff: (snapshot: SceneSnapshot) => void;
   onRejectDiff: () => void;
   mode?: AgentMode;
+  /** When true, asks the server for a DebugTrace and streams it to console.log. */
+  debug?: boolean;
   /** Optional override for the textarea placeholder. */
   inputPlaceholder?: string;
   /** Optional subtitle shown next to the agent name in the chat header. */
@@ -154,6 +158,7 @@ export function Chat({
   onAcceptDiff,
   onRejectDiff,
   mode,
+  debug = false,
   inputPlaceholder,
   headerSubtitle,
   compactDiff = false,
@@ -223,13 +228,19 @@ export function Chat({
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, currentSnapshot, mode }),
+        body: JSON.stringify({ messages: next, currentSnapshot, mode, debug }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body?.error ?? `Request failed: ${res.status}`);
       }
-      const data = (await res.json()) as { messages: Message[] };
+      const data = (await res.json()) as {
+        messages: Message[];
+        debug?: DebugTrace;
+      };
+      if (debug && data.debug) {
+        logDebugTrace(data.debug, trimmed);
+      }
       setMessages(data.messages);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -292,6 +303,14 @@ export function Chat({
           {headerSubtitle && (
             <span className="truncate font-mono text-[10px] uppercase tracking-wider text-brand-cyan">
               {headerSubtitle}
+            </span>
+          )}
+          {debug && (
+            <span
+              className="rounded bg-cyan-900 px-1 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-cyan-100"
+              title="Anthropic round-trips stream to browser console"
+            >
+              DEBUG
             </span>
           )}
         </div>

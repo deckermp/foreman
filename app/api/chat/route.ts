@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
     messages?: Anthropic.MessageParam[];
     currentSnapshot?: SceneSnapshot;
     mode?: AgentMode;
+    debug?: boolean;
   };
   try {
     body = await req.json();
@@ -30,16 +31,20 @@ export async function POST(req: NextRequest) {
     : [];
   const currentSnapshot: SceneSnapshot = body?.currentSnapshot ?? initialSnapshot;
   const mode: AgentMode | undefined =
-    body?.mode === "plan" || body?.mode === "standard" ? body.mode : undefined;
+    body?.mode === "plan" || body?.mode === "teach" || body?.mode === "standard"
+      ? body.mode
+      : undefined;
+  const debug = body?.debug === true;
 
   try {
-    const convo = await runAgentLoop({
+    const result = await runAgentLoop({
       messages,
       currentSnapshot,
       signal: req.signal,
       mode,
+      debug,
     });
-    return Response.json({ messages: convo });
+    return Response.json({ messages: result.messages, debug: result.debug });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return Response.json({ error: msg }, { status: 500 });
