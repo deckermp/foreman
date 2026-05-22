@@ -4,8 +4,17 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Suspense } from "react";
 import { PointCloud } from "./PointCloud";
+import { PlanView } from "./PlanView";
+import { SheetView } from "./SheetView";
+import type { SceneSnapshot } from "./types";
 
-export function Viewer() {
+export function Viewer({ snapshot }: { snapshot?: SceneSnapshot }) {
+  if (snapshot?.mode === "2d_plan") {
+    return <PlanView snapshot={snapshot} />;
+  }
+  if (snapshot?.mode === "sheet") {
+    return <SheetView snapshot={snapshot} />;
+  }
   return (
     <div className="w-full h-full bg-[#070a10]">
       <Canvas
@@ -16,7 +25,7 @@ export function Viewer() {
         <color attach="background" args={["#070a10"]} />
         <fog attach="fog" args={["#070a10", 90, 220]} />
         <Suspense fallback={null}>
-          <PointCloud seed={7} />
+          <PointCloud seed={7} snapshot={snapshot} />
         </Suspense>
         <gridHelper
           args={[200, 40, "#1c2530", "#0f1620"]}

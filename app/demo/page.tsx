@@ -145,7 +145,7 @@ export default function DemoPage() {
 
           {/* Canvas */}
           <div className="relative flex-1">
-            <Viewer />
+            <Viewer snapshot={current} />
 
             {/* HUD overlay (bottom-left) */}
             <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1 font-mono text-[10px] text-slate-400">

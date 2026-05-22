@@ -1,6 +1,21 @@
+/**
+ * Category tags for each point. Used by the shader to fade entire layers
+ * in/out as the workflow advances (e.g. after filter_ground, ground +
+ * vegetation + noise fade out, building points remain).
+ */
+export const CATEGORY = {
+  GROUND: 0,
+  BUILDING: 1,
+  TREE: 2,
+  NOISE: 3,
+} as const;
+
+export type Category = (typeof CATEGORY)[keyof typeof CATEGORY];
+
 export type SyntheticCloud = {
   positions: Float32Array;
   intensities: Float32Array;
+  categories: Uint8Array;
   count: number;
   bounds: { min: [number, number, number]; max: [number, number, number] };
 };
@@ -30,6 +45,7 @@ export function generateSyntheticCloud(seed = 1): SyntheticCloud {
   const total = GROUND_COUNT + BUILDING_COUNT + TREE_COUNT_TOTAL + NOISE_COUNT;
   const positions = new Float32Array(total * 3);
   const intensities = new Float32Array(total);
+  const categories = new Uint8Array(total);
   let i = 0;
 
   // Ground: scattered across the 100x100m site, slight elevation noise
@@ -45,6 +61,7 @@ export function generateSyntheticCloud(seed = 1): SyntheticCloud {
     positions[i * 3 + 1] = y;
     positions[i * 3 + 2] = z;
     intensities[i] = 0.55 + rand() * 0.2;
+    categories[i] = CATEGORY.GROUND;
     i++;
   }
 
@@ -78,6 +95,7 @@ export function generateSyntheticCloud(seed = 1): SyntheticCloud {
     positions[i * 3 + 1] = y;
     positions[i * 3 + 2] = z;
     intensities[i] = 0.75 + rand() * 0.15;
+    categories[i] = CATEGORY.BUILDING;
     i++;
   }
 
@@ -93,6 +111,7 @@ export function generateSyntheticCloud(seed = 1): SyntheticCloud {
     positions[i * 3 + 1] = y + jitter;
     positions[i * 3 + 2] = z;
     intensities[i] = 0.8 + rand() * 0.15;
+    categories[i] = CATEGORY.BUILDING;
     i++;
   }
 
@@ -122,6 +141,7 @@ export function generateSyntheticCloud(seed = 1): SyntheticCloud {
       positions[i * 3 + 1] = y;
       positions[i * 3 + 2] = cz + Math.sin(ang) * r;
       intensities[i] = 0.35 + rand() * 0.25;
+      categories[i] = CATEGORY.TREE;
       i++;
     }
   }
@@ -135,12 +155,14 @@ export function generateSyntheticCloud(seed = 1): SyntheticCloud {
     positions[i * 3 + 1] = y;
     positions[i * 3 + 2] = z;
     intensities[i] = 0.25 + rand() * 0.5;
+    categories[i] = CATEGORY.NOISE;
     i++;
   }
 
   return {
     positions,
     intensities,
+    categories,
     count: i,
     bounds: {
       min: [-SITE_HALF, -0.2, -SITE_HALF],
