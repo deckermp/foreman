@@ -291,6 +291,9 @@ function Navbar() {
         <Link href="/demo" className="text-slate-500 transition-colors hover:text-slate-900">
           Demo
         </Link>
+        <Link href="/eval" className="text-slate-500 transition-colors hover:text-slate-900">
+          Eval
+        </Link>
         <Link href="/writeup" className="text-slate-500 transition-colors hover:text-slate-900">
           Writeup
         </Link>
