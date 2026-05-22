@@ -75,11 +75,39 @@ type ParsedToolResult =
   | { ok: false; error: string }
   | null;
 
-const SUGGESTED_ACTIONS = [
-  "Clean the point cloud",
-  "Fit the exterior walls",
-  "Dimension the exterior",
-];
+/**
+ * Suggestions update with the current snapshot so the user always has a
+ * one-click next step. First entry is the natural workflow advance; the
+ * second is an "explain" prompt that doesn't mutate state.
+ */
+function suggestionsFor(snapshot: SceneSnapshot): string[] {
+  if (snapshot.mode === "3d_points") {
+    // Raw scan vs cleaned: pointCount is the discriminator
+    if ((snapshot.pointCount ?? Infinity) > 120_000) {
+      return [
+        "Clean the point cloud",
+        "What is in this scan?",
+      ];
+    }
+    return [
+      "Fit the exterior walls",
+      "Why drop those returns?",
+    ];
+  }
+  if (snapshot.mode === "2d_plan") {
+    return [
+      "Dimension the exterior per PCA standards",
+      "Walk me through the fit",
+    ];
+  }
+  if (snapshot.mode === "sheet") {
+    return [
+      "Explain what's on this sheet",
+      "What would the interior dim chain look like?",
+    ];
+  }
+  return ["Clean the point cloud"];
+}
 
 function asBlocks(content: Message["content"]): ContentBlock[] {
   if (typeof content === "string") return [{ type: "text", text: content }];
@@ -320,24 +348,29 @@ export function Chat({
           </div>
         )}
 
-        {messages.length === 0 && !pending && (
-          <div className="flex flex-col gap-2 border-t border-slate-800 bg-slate-950/50 p-4">
-            <span className="mb-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">
-              Suggested next actions
-            </span>
-            {SUGGESTED_ACTIONS.map((s) => (
+      </div>
+
+      {/* Persistent contextual suggestions — always visible unless the user
+          has work to resolve (pending diff/plan) or the agent is thinking. */}
+      {!pending && !pendingDiff && !pendingPlan && (
+        <div className="shrink-0 border-t border-slate-800 bg-slate-950/50 px-3 py-2">
+          <span className="mb-1.5 block font-mono text-[9px] uppercase tracking-wider text-slate-500">
+            Suggested next
+          </span>
+          <div className="flex flex-col gap-1.5">
+            {suggestionsFor(currentSnapshot).map((s) => (
               <button
                 key={s}
                 onClick={() => submit(s)}
-                className="group flex items-center gap-2 rounded border border-slate-800 bg-slate-900 p-2 text-left text-sm transition-colors hover:border-brand-cyan/40 hover:bg-brand-cyan/5"
+                className="group flex items-center gap-2 rounded border border-slate-800 bg-slate-900 px-2 py-1.5 text-left text-xs transition-colors hover:border-brand-cyan/40 hover:bg-brand-cyan/5"
               >
                 <Play className="h-3 w-3 shrink-0 text-slate-500 transition-colors group-hover:text-brand-cyan" />
                 <span className="text-slate-300 group-hover:text-slate-100">{s}</span>
               </button>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <form
         className="shrink-0 border-t border-slate-800 bg-slate-950 p-3"
