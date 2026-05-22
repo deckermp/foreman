@@ -213,7 +213,7 @@ function ModeToggle({
       className="flex items-center rounded border border-slate-800 bg-slate-900 p-0.5 font-mono text-[10px] uppercase tracking-wider"
     >
       <span className="px-1.5 text-slate-500">Mode</span>
-      {(["standard", "plan"] as const).map((m) => (
+      {(["standard", "plan", "teach"] as const).map((m) => (
         <button
           key={m}
           type="button"

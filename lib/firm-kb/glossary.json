@@ -1,0 +1,14 @@
+{
+  "chain dimensions": "Dimensions placed end-to-end along a face so each opening or column bay is called out without overlap. Pacific Coast Architects places the exterior chain 1500mm off the face with tick arrows.",
+  "exterior dim style": "The firm's named dimension style for outside-the-building chains: tick arrows, 2.5mm text, and a fixed offset from the wall face. It keeps every sheet consistent regardless of who drafted it.",
+  "tick arrow": "A short 45-degree slash at the dimension witness line instead of a filled arrowhead. PCA uses ticks on architectural drawings; arrowheads are reserved for civil and landscape sheets.",
+  "titleblock": "The bordered region of a sheet holding sheet number, scale, north arrow, firm logo, and revision history. PCA's ARCH-D titleblock fixes the logo top-right and the north arrow top-left.",
+  "ARCH-D sheet": "A 24x36 inch architectural sheet size, the PCA default for plan and elevation drawings. Choosing ARCH-D early locks scale assumptions for every annotation downstream.",
+  "footprint": "The horizontal outline of a building where it meets the ground, projected to plan. Extracting a clean footprint from scan data is the first step before any wall fitting can produce orthogonal geometry.",
+  "fit walls": "The process of projecting near-vertical points into 2D and snapping them to orthogonal line segments. Tolerance controls how aggressively oblique points get folded into the nearest cardinal wall.",
+  "ground returns": "Points in a LIDAR cloud classified as bare earth rather than vegetation, vehicles, or structures. Isolating ground returns is what turns a noisy scan into a usable site surface.",
+  "EPSG": "A registry of coordinate reference systems identified by numeric code (e.g. EPSG:2227 for California Zone 3). The right EPSG ensures the scan, the site plan, and any civil dwg agree on where the building actually is.",
+  "RMS": "Root-mean-square error, the standard summary of how far a fitted geometry sits from the source points. PCA accepts wall fits under 30mm RMS without a callback to the surveyor.",
+  "control points": "Surveyed markers with known coordinates used to georeference and check a scan. Without control, drone LIDAR can drift several centimeters and dimensions inherit that drift.",
+  "scan-to-BIM": "The workflow of turning a point cloud into a parametric model with walls, slabs, and openings. Foreman targets the documentation step of that workflow rather than the modeling step."
+}

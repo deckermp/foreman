@@ -1,12 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { SYSTEM_PROMPT } from "./system-prompt";
 import { PLAN_MODE_SYSTEM_SUFFIX } from "./plan-mode";
+import { TEACH_MODE_SYSTEM_SUFFIX } from "./teach-mode";
 import { TOOLS, runTool } from "./tools";
 import type { SceneSnapshot } from "@/lib/scene/types";
 
 const MAX_ROUNDS = 6;
 
-export type AgentMode = "standard" | "plan";
+export type AgentMode = "standard" | "plan" | "teach";
 
 export type RunAgentLoopArgs = {
   messages: Anthropic.MessageParam[];
@@ -29,8 +30,9 @@ export async function runAgentLoop({
   const client = new Anthropic({ apiKey });
   const convo: Anthropic.MessageParam[] = [...messages];
 
-  const systemPrompt =
-    mode === "plan" ? SYSTEM_PROMPT + PLAN_MODE_SYSTEM_SUFFIX : SYSTEM_PROMPT;
+  let systemPrompt = SYSTEM_PROMPT;
+  if (mode === "plan") systemPrompt += PLAN_MODE_SYSTEM_SUFFIX;
+  else if (mode === "teach") systemPrompt += TEACH_MODE_SYSTEM_SUFFIX;
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const res = await client.messages.create(

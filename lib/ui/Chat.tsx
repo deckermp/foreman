@@ -15,9 +15,32 @@ import { cn } from "./utils";
 import { Badge } from "./Badge";
 import { Diff } from "./Diff";
 import { PlanCard } from "./PlanCard";
+import { TeachCallout, type TeachCalloutVariant } from "./TeachCallout";
+import { autoLinkGlossary } from "./Glossary";
 import type { Plan } from "@/lib/agent/plan-types";
 import type { AgentMode } from "@/lib/agent/loop";
 import type { SceneMode, SceneSnapshot } from "@/lib/scene/types";
+
+function parseTeachPrefix(text: string): {
+  variant: TeachCalloutVariant | null;
+  body: string;
+} {
+  const trimmed = text.trimStart();
+  const preMatch = /^\[TEACH-PRE\]\s*/i.exec(trimmed);
+  if (preMatch) return { variant: "pre", body: trimmed.slice(preMatch[0].length) };
+  const postMatch = /^\[TEACH-POST\]\s*/i.exec(trimmed);
+  if (postMatch) return { variant: "post", body: trimmed.slice(postMatch[0].length) };
+  return { variant: null, body: text };
+}
+
+function renderAssistantText(text: string, mode: AgentMode | undefined) {
+  const { variant, body } = parseTeachPrefix(text);
+  const linked = autoLinkGlossary(body);
+  if (variant && mode === "teach") {
+    return <TeachCallout variant={variant}>{linked}</TeachCallout>;
+  }
+  return <p className="text-sm leading-relaxed text-slate-200">{linked}</p>;
+}
 
 type TextBlock = { type: "text"; text: string };
 type ToolUseBlock = {
@@ -281,6 +304,7 @@ export function Chat({
             onPlanApprove={handlePlanApprove}
             onPlanReject={handlePlanReject}
             compactDiff={compactDiff}
+            mode={mode}
           />
         ))}
 
@@ -362,6 +386,7 @@ function MessageRow({
   onPlanApprove,
   onPlanReject,
   compactDiff = false,
+  mode,
 }: {
   message: Message;
   consumed: Set<string>;
@@ -374,6 +399,7 @@ function MessageRow({
   onPlanApprove: (plan: Plan) => void;
   onPlanReject: () => void;
   compactDiff?: boolean;
+  mode?: AgentMode;
 }) {
   const blocks = asBlocks(message.content);
   const isUser = message.role === "user";
@@ -416,11 +442,15 @@ function MessageRow({
       <div className={cn("flex flex-col gap-2", onlyToolResults ? "" : "pl-7")}>
         {blocks.map((b, idx) => {
           if (b.type === "text") {
-            return b.text ? (
-              <p key={idx} className="text-sm leading-relaxed text-slate-200">
-                {b.text}
-              </p>
-            ) : null;
+            if (!b.text) return null;
+            if (isUser) {
+              return (
+                <p key={idx} className="text-sm leading-relaxed text-slate-200">
+                  {b.text}
+                </p>
+              );
+            }
+            return <div key={idx}>{renderAssistantText(b.text, mode)}</div>;
           }
           if (b.type === "tool_use") {
             const isPendingThisDiff = pendingToolUseId === b.id && pendingDiff;
