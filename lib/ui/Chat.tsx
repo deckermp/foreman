@@ -14,6 +14,9 @@ import {
 import { cn } from "./utils";
 import { Badge } from "./Badge";
 import { Diff } from "./Diff";
+import { PlanCard } from "./PlanCard";
+import type { Plan } from "@/lib/agent/plan-types";
+import type { AgentMode } from "@/lib/agent/loop";
 import type { SceneMode, SceneSnapshot } from "@/lib/scene/types";
 
 type TextBlock = { type: "text"; text: string };
@@ -45,6 +48,7 @@ type ToolDiffPayload = {
 
 type ParsedToolResult =
   | { ok: true; diff: ToolDiffPayload }
+  | { ok: true; plan: Plan }
   | { ok: false; error: string }
   | null;
 
@@ -66,6 +70,9 @@ function parseToolResult(raw: string): ParsedToolResult {
       if (parsed.ok === true && parsed.diff) {
         return parsed as { ok: true; diff: ToolDiffPayload };
       }
+      if (parsed.ok === true && parsed.plan) {
+        return parsed as { ok: true; plan: Plan };
+      }
       if (parsed.ok === false && typeof parsed.error === "string") {
         return parsed as { ok: false; error: string };
       }
@@ -81,6 +88,7 @@ export type ChatProps = {
   history: SceneSnapshot[];
   onAcceptDiff: (snapshot: SceneSnapshot) => void;
   onRejectDiff: () => void;
+  mode?: AgentMode;
   /** Optional override for the textarea placeholder. */
   inputPlaceholder?: string;
   /** Optional subtitle shown next to the agent name in the chat header. */
@@ -94,6 +102,7 @@ export function Chat({
   history,
   onAcceptDiff,
   onRejectDiff,
+  mode,
   inputPlaceholder,
   headerSubtitle,
   compactDiff = false,
@@ -108,11 +117,12 @@ export function Chat({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Walk the conversation; pair each tool_use with its tool_result and decide
-  // which diff (if any) is still pending. We only show one diff at a time —
-  // the most recent unresolved successful diff.
-  const { pendingDiff, consumedToolUseIds } = useMemo(() => {
+  // which diff or plan (if any) is still pending. We only show one pending
+  // artifact at a time — the most recent unresolved successful one.
+  const { pendingDiff, pendingPlan, consumedToolUseIds } = useMemo(() => {
     const consumed = new Set<string>();
-    let pending: { toolUseId: string; toolName: string; diff: ToolDiffPayload } | null = null;
+    let pendingDiff: { toolUseId: string; toolName: string; diff: ToolDiffPayload } | null = null;
+    let pendingPlan: { toolUseId: string; plan: Plan } | null = null;
 
     // Index tool_results by tool_use_id
     const resultByUseId = new Map<string, ToolResultBlock>();
@@ -125,7 +135,7 @@ export function Chat({
       }
     }
 
-    // Walk in order; latest unresolved success wins
+    // Walk in order; latest unresolved success wins (separately for diffs and plans)
     for (const m of messages) {
       const blocks = asBlocks(m.content);
       for (const b of blocks) {
@@ -137,14 +147,17 @@ export function Chat({
         if (parsed.ok) {
           // Consume the result block (so it doesn't double-render as text)
           consumed.add(b.id);
-          if (!resolved.has(b.id)) {
-            pending = { toolUseId: b.id, toolName: b.name, diff: parsed.diff };
+          if (resolved.has(b.id)) continue;
+          if ("plan" in parsed) {
+            pendingPlan = { toolUseId: b.id, plan: parsed.plan };
+          } else if ("diff" in parsed) {
+            pendingDiff = { toolUseId: b.id, toolName: b.name, diff: parsed.diff };
           }
         }
       }
     }
 
-    return { pendingDiff: pending, consumedToolUseIds: consumed };
+    return { pendingDiff, pendingPlan, consumedToolUseIds: consumed };
   }, [messages, resolved]);
 
   async function submit(text?: string) {
@@ -159,7 +172,7 @@ export function Chat({
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, currentSnapshot }),
+        body: JSON.stringify({ messages: next, currentSnapshot, mode }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -199,6 +212,23 @@ export function Chat({
     if (!pendingDiff) return;
     setResolved((s) => new Set(s).add(pendingDiff.toolUseId));
     onRejectDiff();
+  }
+
+  // --- PLAN MODE: approve / reject -----------------------------------------
+  function handlePlanApprove(plan: Plan) {
+    if (!pendingPlan) return;
+    setResolved((s) => new Set(s).add(pendingPlan.toolUseId));
+    const firstStep = plan.steps[0];
+    const tail = firstStep
+      ? ` Proceed with step 1 (${firstStep.tool}).`
+      : " Proceed.";
+    void submit(`Approved.${tail}`);
+  }
+
+  function handlePlanReject() {
+    if (!pendingPlan) return;
+    setResolved((s) => new Set(s).add(pendingPlan.toolUseId));
+    void submit("Plan rejected. Do not execute any steps; wait for new instructions.");
   }
 
   return (
@@ -244,8 +274,12 @@ export function Chat({
             consumed={consumedToolUseIds}
             pendingToolUseId={pendingDiff?.toolUseId ?? null}
             pendingDiff={pendingDiff}
+            pendingPlanToolUseId={pendingPlan?.toolUseId ?? null}
+            pendingPlan={pendingPlan}
             onAccept={handleAccept}
             onReject={handleReject}
+            onPlanApprove={handlePlanApprove}
+            onPlanReject={handlePlanReject}
             compactDiff={compactDiff}
           />
         ))}
@@ -321,16 +355,24 @@ function MessageRow({
   consumed,
   pendingToolUseId,
   pendingDiff,
+  pendingPlanToolUseId,
+  pendingPlan,
   onAccept,
   onReject,
+  onPlanApprove,
+  onPlanReject,
   compactDiff = false,
 }: {
   message: Message;
   consumed: Set<string>;
   pendingToolUseId: string | null;
   pendingDiff: { toolUseId: string; toolName: string; diff: ToolDiffPayload } | null;
+  pendingPlanToolUseId: string | null;
+  pendingPlan: { toolUseId: string; plan: Plan } | null;
   onAccept: () => void;
   onReject: () => void;
+  onPlanApprove: (plan: Plan) => void;
+  onPlanReject: () => void;
   compactDiff?: boolean;
 }) {
   const blocks = asBlocks(message.content);
@@ -382,9 +424,19 @@ function MessageRow({
           }
           if (b.type === "tool_use") {
             const isPendingThisDiff = pendingToolUseId === b.id && pendingDiff;
+            // --- PLAN MODE render branch (self-contained) ----------------
+            const isPendingThisPlan =
+              pendingPlanToolUseId === b.id && pendingPlan;
             return (
               <div key={idx} className="flex flex-col gap-2">
                 <ToolUseRow block={b} />
+                {isPendingThisPlan && (
+                  <PlanCard
+                    plan={pendingPlan.plan}
+                    onApprove={onPlanApprove}
+                    onReject={onPlanReject}
+                  />
+                )}
                 {isPendingThisDiff && (
                   <Diff
                     toolName={pendingDiff.toolName}

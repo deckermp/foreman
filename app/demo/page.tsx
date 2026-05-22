@@ -18,12 +18,14 @@ import { RevitChrome } from "@/lib/ui/RevitChrome";
 import { cn } from "@/lib/ui/utils";
 import { STEPS, WorkflowStep, initialSnapshot, stepFromSnapshot } from "@/lib/scene/states";
 import type { SceneSnapshot } from "@/lib/scene/types";
+import type { AgentMode } from "@/lib/agent/loop";
 
 type View = "foreman" | "revit";
 
 export default function DemoPage() {
   const [history, setHistory] = useState<SceneSnapshot[]>([initialSnapshot]);
   const [view, setView] = useState<View>("foreman");
+  const [mode, setMode] = useState<AgentMode>("standard");
   const current = history[history.length - 1];
   const step = stepFromSnapshot(current);
 
@@ -64,6 +66,7 @@ export default function DemoPage() {
         </div>
         <div className="flex items-center gap-3 font-mono text-[11px]">
           <ViewToggle view={view} setView={setView} />
+          <ModeToggle mode={mode} setMode={setMode} />
           <Badge variant="muted">
             <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
             PCA · v3
@@ -85,6 +88,7 @@ export default function DemoPage() {
                 history={history}
                 onAcceptDiff={handleAcceptDiff}
                 onRejectDiff={handleRejectDiff}
+                mode={mode}
                 headerSubtitle="for Revit"
                 inputPlaceholder="Ask Foreman inside Revit…"
                 compactDiff
@@ -186,10 +190,44 @@ export default function DemoPage() {
             history={history}
             onAcceptDiff={handleAcceptDiff}
             onRejectDiff={handleRejectDiff}
+            mode={mode}
           />
         </div>
       </div>
       )}
+    </div>
+  );
+}
+
+function ModeToggle({
+  mode,
+  setMode,
+}: {
+  mode: AgentMode;
+  setMode: (m: AgentMode) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Mode"
+      className="flex items-center rounded border border-slate-800 bg-slate-900 p-0.5 font-mono text-[10px] uppercase tracking-wider"
+    >
+      <span className="px-1.5 text-slate-500">Mode</span>
+      {(["standard", "plan"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => setMode(m)}
+          className={cn(
+            "rounded-sm px-2 py-0.5 transition-colors",
+            mode === m
+              ? "bg-slate-800 text-brand-cyan"
+              : "text-slate-500 hover:text-slate-300",
+          )}
+        >
+          {m}
+        </button>
+      ))}
     </div>
   );
 }

@@ -68,7 +68,7 @@ export async function runCase(c: EvalCase): Promise<CaseResult> {
         const annotatedInput: Record<string, unknown> = {
           ...(block.input as Record<string, unknown>),
         };
-        if (result.ok) {
+        if (result.ok && "diff" in result) {
           annotatedInput.__summary = result.diff.summary;
           annotatedInput.__affectedLength = result.diff.affected.length;
         }
@@ -77,15 +77,16 @@ export async function runCase(c: EvalCase): Promise<CaseResult> {
           input: annotatedInput,
           ok: result.ok,
           error: result.ok ? undefined : result.error,
-          afterSnapshot: result.ok
-            ? {
-                id: result.diff.after.id,
-                description: result.diff.after.description,
-                mode: result.diff.after.mode,
-                pointCount: result.diff.after.pointCount,
-                data: result.diff.after.data,
-              }
-            : undefined,
+          afterSnapshot:
+            result.ok && "diff" in result
+              ? {
+                  id: result.diff.after.id,
+                  description: result.diff.after.description,
+                  mode: result.diff.after.mode,
+                  pointCount: result.diff.after.pointCount,
+                  data: result.diff.after.data,
+                }
+              : undefined,
         };
         toolCalls.push(trace);
         if (result.ok) {

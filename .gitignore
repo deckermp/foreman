@@ -39,6 +39,9 @@ yarn-error.log*
 # AI Studio visual-target reference repos — inspiration only, do not import
 /references/
 
+# Claude Code worktrees (per-session, never tracked)
+/.claude/worktrees/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
